@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Caesar Cipher — Encrypt, Decrypt & Crack</title>
+<style>
+  :root {
+    --bg: #fafaf9;
+    --card: #ffffff;
+    --border: #e7e5e4;
+    --text: #1d1c1a;
+    --muted: #73716a;
+    --accent: #0f766e;
+    --accent-ring: rgba(15, 118, 110, .14);
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 3rem 1rem 4rem;
+  }
+
+  /* ---------- Header ---------- */
+  header { text-align: center; max-width: 560px; margin-bottom: 2rem; }
+  header h1 {
+    font-family: Georgia, "Times New Roman", serif;
+    font-weight: 500;
+    font-size: clamp(1.9rem, 4vw, 2.4rem);
+    letter-spacing: .01em;
+  }
+  header .subtitle { color: var(--muted); line-height: 1.6; margin-top: .5rem; }
+
+  /* ---------- Card ---------- */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    width: 100%;
+    max-width: 640px;
+    padding: 1.5rem;
+    box-shadow: 0 1px 2px rgba(0,0,0,.03), 0 12px 32px rgba(0,0,0,.05);
+  }
+
+  /* ---------- Mode tabs (segmented control) ---------- */
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    background: #efede8;
+    border-radius: 10px;
+    padding: 4px;
+    margin-bottom: 1.5rem;
+  }
+  .tab {
+    padding: .55rem .5rem;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--muted);
+    font-size: .92rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background .15s ease, color .15s ease;
+  }
+  .tab:hover { color: var(--text); }
+  .tab.active {
+    background: var(--card);
+    color: var(--text);
+    box-shadow: 0 1px 3px rgba(0,0,0,.1);
+  }
+
+  /* ---------- Field labels ---------- */
+  .field-label {
+    display: block;
+    font-size: .78rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .07em;
+    color: var(--muted);
+    margin: 1.25rem 0 .45rem;
+  }
+  .tabs + .field-label { margin-top: 0; }
+
+  /* ---------- Inputs ---------- */
+  textarea {
+    width: 100%;
+    min-height: 110px;
+    resize: vertical;
+    padding: .8rem .9rem;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: #fbfaf8;
+    color: var(--text);
+    font: inherit;
+    line-height: 1.55;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-ring);
+    background: var(--card);
+  }
+
+  .shift-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+  .shift-badge {
+    font-family: var(--mono);
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--accent);
+  }
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--accent);
+    cursor: pointer;
+    margin-top: .2rem;
+  }
+  .hint { color: var(--muted); font-size: .82rem; margin-top: .35rem; }
+
+  /* ---------- Result ---------- */
+  .result-box {
+    position: relative;
+    background: #f8f7f4;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: .9rem;
+    min-height: 3.4rem;
+    font-family: var(--mono);
+    font-size: .98rem;
+    line-height: 1.55;
+    word-break: break-word;
+  }
+  .result-box.placeholder { color: #a3a199; font-style: italic; font-family: inherit; }
+  .copy-btn {
+    position: absolute;
+    top: .45rem; right: .45rem;
+    background: var(--card);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    border-radius: 6px;
+    padding: .25rem .65rem;
+    font-size: .76rem;
+    cursor: pointer;
+    transition: all .15s;
+  }
+  .copy-btn:hover { color: var(--accent); border-color: var(--accent); }
+  .copy-btn.copied { color: var(--accent); border-color: var(--accent); }
+
+  /* ---------- Crack table ---------- */
+  .crack-list {
+    max-height: 340px;
+    overflow-y: auto;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+  .crack-row {
+    display: grid;
+    grid-template-columns: 4.5rem 1fr auto;
+    gap: .75rem;
+    align-items: center;
+    padding: .5rem .85rem;
+    border-bottom: 1px solid #eceae4;
+    font-size: .9rem;
+  }
+  .crack-row:last-child { border-bottom: none; }
+  .crack-row:hover { background: #faf9f6; }
+  .crack-row .shift-tag {
+    font-family: var(--mono);
+    color: var(--muted);
+    font-size: .8rem;
+  }
+  .crack-row .text { font-family: var(--mono); word-break: break-word; }
+  .crack-row .use-btn {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    border-radius: 6px;
+    padding: .18rem .55rem;
+    font-size: .74rem;
+    cursor: pointer;
+  }
+  .crack-row .use-btn:hover { color: var(--accent); border-color: var(--accent); }
+
+  /* ---------- Explainer ---------- */
+  details {
+    margin-top: 1.5rem;
+    border-top: 1px solid var(--border);
+    padding-top: 1rem;
+  }
+  summary {
+    cursor: pointer;
+    font-size: .9rem;
+    font-weight: 500;
+    color: var(--accent);
+  }
+  details p { color: var(--muted); font-size: .88rem; line-height: 1.65; margin-top: .55rem; }
+  details code {
+    font-family: var(--mono);
+    font-size: .82rem;
+    background: #f0efe9;
+    padding: .08rem .35rem;
+    border-radius: 4px;
+  }
+
+  footer { margin-top: 2.25rem; color: #a3a199; font-size: .8rem; text-align: center; }
+
+  @media (max-width: 520px) {
+    body { padding-top: 2rem; }
+    .card { padding: 1.1rem; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Caesar Cipher</h1>
+  <p class="subtitle">Encrypt, decrypt, or crack a message with one of history's oldest ciphers.</p>
+</header>
+
+<main class="card">
+
+  <!-- Mode selector -->
+  <div class="tabs" role="tablist">
+    <button class="tab active" data-mode="encrypt" role="tab">Encrypt</button>
+    <button class="tab" data-mode="decrypt" role="tab">Decrypt</button>
+    <button class="tab" data-mode="crack" role="tab">Crack</button>
+  </div>
+
+  <!-- Message -->
+  <label class="field-label" for="message" id="message-label">Your message to hide</label>
+  <textarea id="message" placeholder="Type or paste your text here…" autofocus></textarea>
+
+  <!-- Shift (hidden in crack mode) -->
+  <div id="shift-section">
+    <div class="shift-head">
+      <span class="field-label">Shift key</span>
+      <span class="shift-badge" id="shift-value">3</span>
+    </div>
+    <input type="range" id="shift" min="0" max="25" value="3" />
+    <p class="hint" id="shift-hint">A → D · each letter moves 3 places forward</p>
+  </div>
+
+  <!-- Result -->
+  <div class="field-label">Result</div>
+  <div class="result-box placeholder" id="result">Your result will appear here as you type…</div>
+
+  <!-- Crack results -->
+  <div class="crack-list" id="crack-list" hidden></div>
+
+  <!-- Explainer -->
+  <details>
+    <summary>How does the Caesar cipher work?</summary>
+    <p>
+      Every letter is shifted forward by a fixed number of positions in the
+      alphabet, wrapping around from <code>Z → A</code>. With a shift of
+      <code>3</code>, <code>Hello</code> becomes <code>Khoor</code>.
+      Case is preserved; digits, spaces and punctuation are untouched.
+      To decrypt, shift back by the same amount. Don't know the key?
+      <em>Crack</em> tries all 26 possibilities — one of them will read as plain English.
+    </p>
+  </details>
+
+</main>
+
+<footer>Runs entirely in your browser — nothing you type ever leaves this page.</footer>
+
+<script>
+(() => {
+  // ---------- Core cipher (mirrors caesar.py) ----------
+  const A = "A".charCodeAt(0), a = "a".charCodeAt(0);
+  const shiftChar = (ch, s) => {
+    const c = ch.charCodeAt(0);
+    if (c >= 65 && c <= 90)  return String.fromCharCode((c - A + s + 26) % 26 + A);
+    if (c >= 97 && c <= 122) return String.fromCharCode((c - a + s + 26) % 26 + a);
+    return ch;
+  };
+  const transform = (text, s) => [...text].map(c => shiftChar(c, s)).join("");
+
+  // ---------- Elements ----------
+  const tabs       = document.querySelectorAll(".tab");
+  const messageEl  = document.getElementById("message");
+  const shiftEl    = document.getElementById("shift");
+  const shiftValue = document.getElementById("shift-value");
+  const shiftHint  = document.getElementById("shift-hint");
+  const shiftSect  = document.getElementById("shift-section");
+  const resultEl   = document.getElementById("result");
+  const crackList  = document.getElementById("crack-list");
+  const msgLabel   = document.getElementById("message-label");
+
+  let mode = "encrypt";
+
+  const labels = {
+    encrypt: "Your message to hide",
+    decrypt: "The secret message you received",
+    crack:   "The secret message to crack",
+  };
+
+  // ---------- Rendering ----------
+  function renderShiftHint() {
+    const s = +shiftEl.value;
+    shiftValue.textContent = s;
+    const from = "A", to = shiftChar("A", s);
+    const dir = mode === "decrypt" ? "backward" : "forward";
+    shiftHint.textContent = `${from} → ${to}  ·  each letter moves ${s} place${s === 1 ? "" : "s"} ${dir}`;
+  }
+
+  function render() {
+    const text = messageEl.value;
+    const s = +shiftEl.value;
+
+    if (mode === "crack") {
+      resultEl.hidden = true;
+      crackList.hidden = false;
+      crackList.innerHTML = "";
+      if (!text) {
+        crackList.innerHTML = `<div class="crack-row"><span class="text" style="color:#a3a199;font-style:italic">Type a message above to see all 26 possible decryptions…</span></div>`;
+        return;
+      }
+      for (let i = 0; i < 26; i++) {
+        const row = document.createElement("div");
+        row.className = "crack-row";
+        row.innerHTML = `
+          <span class="shift-tag">shift ${String(i).padStart(2, " ")}</span>
+          <span class="text"></span>
+          <button class="use-btn" data-shift="${i}">copy</button>`;
+        row.querySelector(".text").textContent = transform(text, -i);
+        crackList.appendChild(row);
+      }
+      return;
+    }
+
+    resultEl.hidden = false;
+    crackList.hidden = true;
+    if (!text) {
+      resultEl.textContent = "Your result will appear here as you type…";
+      resultEl.classList.add("placeholder");
+      resultEl.querySelector(".copy-btn")?.remove();
+      return;
+    }
+    const out = mode === "encrypt" ? transform(text, s) : transform(text, -s);
+    resultEl.classList.remove("placeholder");
+    resultEl.textContent = out;
+    addCopyButton(resultEl, out);
+  }
+
+  function addCopyButton(box, text) {
+    box.querySelector(".copy-btn")?.remove();
+    const btn = document.createElement("button");
+    btn.className = "copy-btn";
+    btn.textContent = "Copy";
+    btn.onclick = async () => {
+      await navigator.clipboard.writeText(text);
+      btn.textContent = "Copied";
+      btn.classList.add("copied");
+      setTimeout(() => { btn.textContent = "Copy"; btn.classList.remove("copied"); }, 1500);
+    };
+    box.appendChild(btn);
+  }
+
+  // ---------- Events ----------
+  tabs.forEach(tab => tab.addEventListener("click", () => {
+    if (tab.dataset.mode === mode) return;   // ignore clicks on the active tab
+    tabs.forEach(t => t.classList.remove("active"));
+    tab.classList.add("active");
+    mode = tab.dataset.mode;
+    msgLabel.textContent = labels[mode];
+    shiftSect.style.display = mode === "crack" ? "none" : "";
+    messageEl.value = "";                    // don't carry messages between modes
+    messageEl.focus();
+    renderShiftHint();
+    render();
+  }));
+
+  messageEl.addEventListener("input", render);
+  shiftEl.addEventListener("input", () => { renderShiftHint(); render(); });
+
+  crackList.addEventListener("click", async e => {
+    if (!e.target.classList.contains("use-btn")) return;
+    const text = e.target.closest(".crack-row").querySelector(".text").textContent;
+    await navigator.clipboard.writeText(text);
+    e.target.textContent = "✓";
+    setTimeout(() => (e.target.textContent = "copy"), 1200);
+  });
+
+  renderShiftHint();
+  render();
+})();
+</script>
+</body>
+</html>
